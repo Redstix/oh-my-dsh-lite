@@ -10,8 +10,8 @@
 
 | 预设 id | 名册名 | order | 行数 | 谁在跑 |
 | --- | --- | --- | --- | --- |
-| `lite` | Lite | 20 | 16 | 你对话的那个会话 |
-| `lite-sub` | Lite Sub | 90 | 13 | 它派出去的每个子代理 |
+| `lite` | Lite | 20 | 15 | 你对话的那个会话 |
+| `lite-sub` | Lite Sub | 90 | 12 | 它派出去的每个子代理 |
 
 `lite` 是 `standard` 裁掉 plan mode、goal、调度器、Cordis 入口、文档工具与 `present`，
 再加一段声明工作方式的人设前缀。`lite-sub` 给子代理：更小的工具面，外加一份报告契约。
@@ -64,30 +64,52 @@ web、todo、压缩、子代理、ask-user、plugin-manager 全部沿用上游 `
 禁止编造文件名/标识符/哈希；只动简报点名的文件；声称跑过就必须真跑；没验证的标「未验证」；
 未被明确要求不得 commit / push / deploy / 装包。
 
-## 安装
+## 前置
 
-DSH 的 profile 挂 bundle 要两处：包能从 profile 的 `node_modules` 解析到，且名字列在
-`dsh.profile.bundles`。这是纯 patch bundle，不需要在 `cordis.patch.yml` 里再多写一行。
+两个插件是**硬性前置**，不是可选项 —— patch 按名字引用它们，缺了不会优雅降级：
+
+| 插件 | patch 需要它提供什么 | 缺了会怎样 |
+| --- | --- | --- |
+| `dsh-ops` | 两个预设里的 `ops-integration` 行（`ops_bash`/`ops_glob`/`ops_grep`/`ops_discover_tools`） | 行解析不到，预设挂不上 |
+| `billion-context` | 两个预设行 `inject` 的 `biliBasicCompactionPolicy` 服务 | 行在等一个永不出现的服务，预设一直未挂载 |
 
 ```bash
-# 1. 放进 profile 能解析的位置
-git clone https://github.com/Redstix/oh-my-dsh-lite.git \
-  ~/.dsh/profiles/default/node_modules/oh-my-dsh-lite
+dsh plugin --profile <name> add dsh-ops
+dsh plugin --profile <name> add billion-context
+```
+
+想用官方 shell 工具代替 dsh-ops、或用原生压缩代替 billion-context，就得 fork 这份 patch 改两处：
+`ops-integration` 行，以及 `preset-lite` / `preset-lite-sub` 上的 `inject`。
+
+## 安装
+
+先确认前置插件已在 profile 里。然后挂载本 bundle —— DSH 的 profile 挂 bundle 要两处：包能从
+profile 的 `node_modules` 解析到，且名字列在 `dsh.profile.bundles`。纯 patch bundle 不需要在
+`cordis.patch.yml` 里再多写一行。
+
+```bash
+# 1. 留一份 checkout；profile 指向它，之后的 git pull 就是更新
+git clone https://github.com/Redstix/oh-my-dsh-lite.git ~/oh-my-dsh-lite
+
+# 2. 链进 profile（Linux/macOS 用软链，Windows 用 junction）
+ln -s ~/oh-my-dsh-lite ~/.dsh/profiles/default/node_modules/oh-my-dsh-lite
+# Windows: cmd /c mklink /J "%USERPROFILE%\.dsh\profiles\default\node_modules\oh-my-dsh-lite" "%USERPROFILE%\oh-my-dsh-lite"
 ```
 
 ```jsonc
-// 2. ~/.dsh/profiles/default/package.json
+// 3. ~/.dsh/profiles/default/package.json
 {
-  "dependencies": { "oh-my-dsh-lite": "link:/home/you/.dsh/profiles/default/node_modules/oh-my-dsh-lite" },
+  "dependencies": { "oh-my-dsh-lite": "link:/home/you/oh-my-dsh-lite" },
   "dsh": { "profile": { "bundles": ["oh-my-dsh-lite"] } }
 }
 ```
 
-保留已有的 bundle，把新名字追加进去。如果你的 DSH 暴露了 `plugin_manager.install_bundle`
-且接受路径或 git URL，它会替你写好这两处。
+保留已有的 bundle，把新名字追加进去。指向 checkout 而不是复制文件是故意的：这样 `git pull`
+就会更新 profile 实际运行的内容。如果你的 DSH 暴露了 `plugin_manager.install_bundle` 且接受
+路径或 git URL，它会替你写好这两处。
 
-**改完要重启 DSH** —— bundle patch 由 loader 在启动时组装，改它不会热重载。重启后名册里
-出现 `Lite` 与 `Lite Sub`。
+**改完要重启 DSH** —— bundle patch 由 loader 在启动时组装，改它不会热重载。重启后名册里出现
+`Lite` 与 `Lite Sub`。
 
 想把 `lite` 设为新会话默认：
 
@@ -99,25 +121,6 @@ git clone https://github.com/Redstix/oh-my-dsh-lite.git \
 ```
 
 `selectedDefault` 是名册优先取用的字段，`default` 是兜底；已存在的会话保留它启动时的预设。
-
-## 可选集成
-
-**dsh-ops**（把官方 shell 换成 `ops_bash`）：把两个预设里的 `tool-bash` / `tool-pwsh` 换成
-
-```yaml
-- id: ops-integration
-  name: 'dsh-ops/integration'
-  config:
-    preset: lite          # 或 lite-sub
-    files: true
-    shell: true
-    discovery: true
-    replaceOfficial: false
-```
-
-**billion-context**（自带压缩策略，只注入四个内置预设）：装了它并想沿用同策略，给两个预设行各加
-`inject: [biliBasicCompactionPolicy]`。**只在同 profile 装了 billion-context 时这么做** ——
-否则该行会等一个永不出现的服务，预设一直挂不上。
 
 ## 已知局限
 

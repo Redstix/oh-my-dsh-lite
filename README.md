@@ -13,8 +13,8 @@ as preset rows is, and nothing that would need a plugin is pretended to be there
 
 | Preset id | Roster name | Order | Rows | Who runs it |
 | --- | --- | --- | --- | --- |
-| `lite` | Lite | 20 | 16 | the session you talk to |
-| `lite-sub` | Lite Sub | 90 | 13 | every child it spawns |
+| `lite` | Lite | 20 | 15 | the session you talk to |
+| `lite-sub` | Lite Sub | 90 | 12 | every child it spawns |
 
 `lite` is `standard` with plan mode, goal tracking, the scheduler, the Cordis/dev entry,
 the document tools and `present` cut out, plus a persona prefix that states the working
@@ -90,23 +90,46 @@ the exact command with its real exit status, or a URL); no invented identifiers 
 touch only what the brief names; run the check you claim; report unverified things as
 unverified; and do not commit, push, deploy or install unless explicitly asked.
 
-## Install
+## Prerequisites
 
-A DSH profile mounts a bundle in two places: the package must resolve from the profile's
-`node_modules`, and its name must be listed in `dsh.profile.bundles`. This is a patch-only
-bundle, so it needs no row of its own in `cordis.patch.yml`.
+Two plugins are **required**, not optional — the patch references them by name and does not
+degrade gracefully without them:
+
+| Plugin | What the patch needs from it | Without it |
+| --- | --- | --- |
+| `dsh-ops` | the `ops-integration` row in both presets (`ops_bash`, `ops_glob`, `ops_grep`, `ops_discover_tools`) | the row cannot resolve, the preset does not mount |
+| `billion-context` | the `biliBasicCompactionPolicy` service that both preset rows `inject` | a preset row waiting on a service that never arrives stays unmounted |
 
 ```bash
-# 1. put the package where the profile can resolve it
-git clone https://github.com/Redstix/oh-my-dsh-lite.git \
-  ~/.dsh/profiles/default/node_modules/oh-my-dsh-lite
+dsh plugin --profile <name> add dsh-ops
+dsh plugin --profile <name> add billion-context
+```
+
+Using official shell tools instead of dsh-ops, or stock compaction instead of
+billion-context, means forking this patch and editing the two rows — the row names are
+`ops-integration` and the `inject` lines on `preset-lite` / `preset-lite-sub`.
+
+## Install
+
+The prerequisites must already be in the profile. Then mount this bundle — a profile mounts a
+bundle in two places: the package resolves from the profile's `node_modules`, and its name is
+listed in `dsh.profile.bundles`. A patch-only bundle needs no row of its own in
+`cordis.patch.yml`.
+
+```bash
+# 1. keep one checkout; the profile points at it, so a later git pull is the update
+git clone https://github.com/Redstix/oh-my-dsh-lite.git ~/oh-my-dsh-lite
+
+# 2. link it into the profile (symlink anywhere, junction on Windows)
+ln -s ~/oh-my-dsh-lite ~/.dsh/profiles/default/node_modules/oh-my-dsh-lite
+# Windows: cmd /c mklink /J "%USERPROFILE%\.dsh\profiles\default\node_modules\oh-my-dsh-lite" "%USERPROFILE%\oh-my-dsh-lite"
 ```
 
 ```jsonc
-// 2. ~/.dsh/profiles/default/package.json
+// 3. ~/.dsh/profiles/default/package.json
 {
   "dependencies": {
-    "oh-my-dsh-lite": "link:/home/you/.dsh/profiles/default/node_modules/oh-my-dsh-lite"
+    "oh-my-dsh-lite": "link:/home/you/oh-my-dsh-lite"
   },
   "dsh": {
     "profile": {
@@ -116,9 +139,10 @@ git clone https://github.com/Redstix/oh-my-dsh-lite.git \
 }
 ```
 
-Keep whatever bundles are already listed and append this one. If your DSH build exposes
-`plugin_manager.install_bundle` and it accepts a path or git URL, that writes both entries for
-you — either route ends in the same two places.
+Keep the bundles already listed and append this one. Pointing at the checkout rather than
+copying files is deliberate: `git pull` then updates what the profile runs. If your DSH build
+exposes `plugin_manager.install_bundle` and it accepts a path or a git URL, that writes both
+entries for you.
 
 Restart DSH: bundle patches are assembled by the loader at startup, so editing one does not
 hot-reload. `Lite` and `Lite Sub` then show up in the preset roster.
@@ -134,33 +158,6 @@ To make `lite` the default for new sessions, point the preset registry at it:
 
 `selectedDefault` is the field the roster honours first; `default` is the fallback. Sessions
 that already exist keep the preset they started with.
-
-## Optional integrations
-
-**dsh-ops** replaces the official shell with `ops_bash`/`ops_glob`/`ops_grep`. Replace the
-two shell rows in each preset with:
-
-```yaml
-- id: ops-integration
-  name: 'dsh-ops/integration'
-  config:
-    preset: lite          # or lite-sub
-    files: true
-    shell: true
-    discovery: true
-    replaceOfficial: false
-```
-
-**billion-context** supplies its own compaction policy as a service, and only injects it into
-the four bundled presets. If you run it and want the same policy here, add to each preset row:
-
-```yaml
-- id: preset-lite          # and preset-lite-sub
-  inject: [biliBasicCompactionPolicy]
-```
-
-Do this **only** when billion-context is installed in the same profile — the row waits for a
-service that will never appear otherwise, and the preset stays unmounted.
 
 ## Limitations
 

@@ -1,10 +1,18 @@
-# Preset `lite`: a trimmed-down `standard` plus an omo-slim style orchestration contract.
-# Only the persona prefix is original; every other row is copied from
+# Preset `lite`: a trimmed-down `standard` plus an oh-my-opencode-slim style orchestration
+# contract. Only the persona prefix is original; every other row is copied from
 # @deepseek-ai/dsh-web-app presets/standard.patch.yml and cut back.
-# See README.md for what was removed and why.
+#
+# PREREQUISITES — these are hard requirements, not options:
+#   * dsh-ops          provides the two `ops-integration` rows (shell + discovery)
+#   * billion-context  provides the `biliBasicCompactionPolicy` service injected below;
+#                      a preset row whose inject target never arrives stays unmounted
+# See README.md "Prerequisites" before installing.
 - insert:
     - id: preset-lite
       name: '@deepseek-ai/dsh-agent-preset'
+      # billion-context serves its compaction policy as a service and only injects it into the
+      # four bundled presets, so this row carries it explicitly. Requires billion-context.
+      inject: [biliBasicCompactionPolicy]
       config:
         id: lite
         name: Lite
@@ -66,9 +74,10 @@
 
                 ## This composition
                 No goal tracking, no plan mode, no scheduled tasks. Use todo_write for multi-step work.
-                File tools cover read/write/edit/search; bash and pwsh run commands; jobs keep long
-                processes in the background; skills load task instructions; web covers search, fetch
-                and research; plugin_manager installs bundles and needs full access.
+                File tools cover read/write/edit/search; ops_bash runs commands and ops_glob / ops_grep /
+                ops_discover_tools handle discovery; jobs keep long processes in the background; skills
+                load task instructions; web covers search, fetch and research; plugin_manager installs
+                bundles and needs full access.
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -154,10 +163,14 @@
           - id: tool-plugin-manager
             name: '@deepseek-ai/dsh-plugin-manager/tools'
             disabled: !!js "!ctx.get('profileContext')"
-          - id: tool-bash
-            name: '@deepseek-ai/dsh-tool-bash'
-          - id: tool-pwsh
-            name: '@deepseek-ai/dsh-tool-pwsh'
+          - id: ops-integration
+            name: 'dsh-ops/integration'
+            config:
+              preset: lite
+              files: true
+              shell: true
+              discovery: true
+              replaceOfficial: false
 
 # Worker preset `lite-sub`: what the children of `lite` run. It has no delegation rows at
 # all, so a child cannot spawn grandchildren; no ask-user either, so it cannot stall waiting
@@ -166,6 +179,9 @@
 - insert:
     - id: preset-lite-sub
       name: '@deepseek-ai/dsh-agent-preset'
+      # billion-context serves its compaction policy as a service and only injects it into the
+      # four bundled presets, so this row carries it explicitly. Requires billion-context.
+      inject: [biliBasicCompactionPolicy]
       config:
         id: lite-sub
         name: Lite Sub
@@ -243,7 +259,11 @@
             config:
               fetch: true
               searchTimeoutMs: 60000
-          - id: tool-bash
-            name: '@deepseek-ai/dsh-tool-bash'
-          - id: tool-pwsh
-            name: '@deepseek-ai/dsh-tool-pwsh'
+          - id: ops-integration
+            name: 'dsh-ops/integration'
+            config:
+              preset: lite-sub
+              files: true
+              shell: true
+              discovery: true
+              replaceOfficial: false
