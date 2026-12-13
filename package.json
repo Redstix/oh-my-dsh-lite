@@ -1,0 +1,35 @@
+{
+  "name": "oh-my-dsh-lite",
+  "version": "0.1.0",
+  "description": "A lean DeepSeekRuntime agent preset: delegate-first orchestration contract, a worker preset for children, and nothing else.",
+  "license": "MIT",
+  "type": "module",
+  "author": "Redstix",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Redstix/oh-my-dsh-lite.git"
+  },
+  "homepage": "https://github.com/Redstix/oh-my-dsh-lite#readme",
+  "bugs": {
+    "url": "https://github.com/Redstix/oh-my-dsh-lite/issues"
+  },
+  "keywords": [
+    "dsh",
+    "deepseekruntime",
+    "agent-preset",
+    "subagent",
+    "orchestration",
+    "oh-my-opencode-slim"
+  ],
+  "files": [
+    "cordis.patch.yml",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

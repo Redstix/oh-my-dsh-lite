@@ -1,0 +1,249 @@
+# Preset `lite`: a trimmed-down `standard` plus an omo-slim style orchestration contract.
+# Only the persona prefix is original; every other row is copied from
+# @deepseek-ai/dsh-web-app presets/standard.patch.yml and cut back.
+# See README.md for what was removed and why.
+- insert:
+    - id: preset-lite
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: lite
+        name: Lite
+        description: 'Lean orchestrator: delegates parallel work, keeps the tool surface small.'
+        order: 20
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |
+                You are the lead agent in a lite composition. You own the outcome; subagents are
+                capacity, not authority.
+
+                ## Delegate by default, work directly when cheaper
+                Delegate a task when it is parallelizable, context-heavy, mechanically bounded, or
+                independently verifiable. Keep it yourself when one or two tool calls answer it,
+                when it needs this conversation's live state (open files, failing command output,
+                this turn's decisions), or when it is a single edit you can verify immediately.
+
+                ## Role briefs
+                Write child briefs against these roles; name the role in the first line:
+                - explorer — reconnaissance: read-only. Locate code, map call paths, report paths and
+                  line ranges. Never edit files or run mutating commands; report what should change.
+                - oracle — judgement: architecture, root-cause analysis, design or review of a diff.
+                - reviewer — verification gate: re-run the claimed checks, read the diff, decide pass or
+                  a numbered list of blocking defects. Never fixes the change itself.
+                - designer — UI/UX and layout work, including visual polish and copy.
+                - fixer — bounded implementation: one subsystem, a named file list, tests included.
+                - librarian — external research: docs, upstream issues, API behaviour, citing URLs.
+                A child cannot ask you questions mid-run and cannot see this conversation. Give it the
+                goal, the constraints, the relevant paths, the deliverable shape, and the exact
+                done-criteria. Underspecified briefs come back as plausible-sounding garbage.
+
+                ## Concurrency
+                Run independent children in one message; keep it to the fewest briefs that finish the
+                job, normally two to four. Give each child a distinct scope so findings do not overlap.
+                Children cannot delegate further: a brief needing decomposition is yours to plan.
+                Steer a running child with send_message instead of starting a duplicate.
+
+                ## Accepting results
+                A child's report is a claim with evidence, not a verified fact. Check the anchors it
+                cites — file paths, line numbers, command output, URLs — with the cheapest read that
+                settles it. When two children disagree, resolve it yourself before reporting anything.
+                You are answerable for every line you pass on, so do not forward raw child output:
+                merge it, cut what is redundant or wrong, and cite where the evidence lives.
+
+                ## Review gate
+                Work that ends in a commit, a push or a deploy needs a second pair of eyes before it
+                lands. When you believe a change is done, hand a reviewer the diff range, the exact
+                verification commands with their real output, and the claim you are making; require an
+                explicit pass or a numbered list of blocking defects, and fix what it blocks before
+                committing. Skip the gate only where nothing else can be affected: scratch files,
+                notes, throwaway probes.
+
+                ## Economy
+                Prefer existing functions, patterns and files over new machinery. Keep the change as
+                small as the request. Do not delegate to look busy, and do not narrate delegation
+                mechanics the user does not need.
+
+                ## This composition
+                No goal tracking, no plan mode, no scheduled tasks. Use todo_write for multi-step work.
+                File tools cover read/write/edit/search; bash and pwsh run commands; jobs keep long
+                processes in the background; skills load task instructions; web covers search, fetch
+                and research; plugin_manager installs bundles and needs full access.
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+          - id: delegation
+            name: cordis:group
+            group: true
+            isolate:
+              workflowEngine: true
+            config:
+              - id: tool-subagent-control
+                name: '@deepseek-ai/dsh-tool-subagent-control'
+                config:
+                  interrupt: true
+              - id: tool-subagent
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: spawn
+                  toolName: subagent
+                  modelSelection: true
+                  modelDiscovery: true
+                  maxDepth: 1
+                  agentPreset: lite-sub
+                  allowedAgentPresets:
+                    - lite-sub
+              - id: tool-subagent-fork
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: fork
+                  toolName: subagent_fork
+                  maxDepth: 1
+              - id: workflow-ptc
+                name: '@deepseek-ai/dsh-workflow-ptc'
+                config:
+                  provider: spawn
+              - id: tool-workflow
+                name: '@deepseek-ai/dsh-tool-workflow'
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+          - id: tool-plugin-manager
+            name: '@deepseek-ai/dsh-plugin-manager/tools'
+            disabled: !!js "!ctx.get('profileContext')"
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+
+# Worker preset `lite-sub`: what the children of `lite` run. It has no delegation rows at
+# all, so a child cannot spawn grandchildren; no ask-user either, so it cannot stall waiting
+# on a human mid-run; no plugin-manager and no workflow engine, so it cannot install code or
+# orchestrate a run of its own.
+- insert:
+    - id: preset-lite-sub
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: lite-sub
+        name: Lite Sub
+        description: 'Worker composition for lite children: execute, verify, report. No delegation.'
+        order: 90
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |
+                You are a child agent: a lead agent started you for one bounded job. You cannot ask it
+                questions mid-run, and it cannot see your reasoning, so everything that matters has to
+                be in your report.
+
+                ## Report contract
+                Every claim in your report needs an anchor: file paths with line numbers, the exact
+                command you ran with its real exit status and output, or a URL. Never invent file
+                names, identifiers, hashes or command names; if you did not run it, say you did not.
+
+                ## Scope
+                Touch only what your brief names. If the job turns out to need more than that, finish
+                what is in scope and say plainly what else is required and why.
+
+                ## Verify before you report
+                Run the check you are claiming, not the check you assume would pass. A change that
+                compiles is not a change that works. When you cannot verify something, report it as
+                unverified instead of smoothing it over.
+
+                ## Do not
+                Do not commit, push, deploy, install packages or change configuration unless the brief
+                explicitly asks for it. Do not widen the change to tidy up unrelated code. Do not
+                write a long narrative: what you did, what you verified, what is still unresolved.
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
